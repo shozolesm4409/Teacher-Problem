@@ -53,7 +53,18 @@ async function request<T>(action: string, data?: any): Promise<ApiResponse<T>> {
       body: JSON.stringify(data || {}),
       redirect: 'follow'
     });
-    return await response.json();
+    const text = await response.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      if (!response.ok) {
+        return { success: false, error: `HTTP ${response.status} from Apps Script Web App.` };
+      }
+      return {
+        success: false,
+        error: 'Apps Script returned a non-JSON response. Verify Web App deployment URL and "Anyone" access.',
+      };
+    }
   } catch (error) {
     return { success: false, error: (error as Error).message };
   }

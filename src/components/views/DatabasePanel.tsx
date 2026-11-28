@@ -48,7 +48,7 @@ interface DatabasePanelProps {
   syncTimer: number;
   dbSettings: DatabaseSettings;
   onUpdateDbSettings: (next: DatabaseSettings) => void;
-  onSyncExaminers: () => Promise<void>;
+  onSyncExaminers: () => Promise<{ success: boolean; count?: number; error?: string } | void>;
   onRefreshAll: () => Promise<void>;
   onClearCache: () => void;
   isDarkMode?: boolean;
@@ -219,10 +219,21 @@ export default function DatabasePanel({
     try {
       await onRefreshAll();
       showNotice('success', 'All sheets (Records, Comments, Users, and Examiner Cache) synchronized.');
-    } catch {
-      showNotice('error', 'Failed to refresh all database records.');
+    } catch (err) {
+      showNotice('error', (err as Error)?.message || 'Failed to refresh all database records.');
     } finally {
       setRefreshingAll(false);
+    }
+  };
+
+  const handleSyncExaminersClick = async () => {
+    setFeedback(null);
+    const res = await onSyncExaminers();
+    if (res && res.success === false) {
+      showNotice('error', res.error || 'Failed to sync Examiner DB Cache.');
+    } else {
+      const countLabel = res && typeof res.count === 'number' ? ` (${res.count.toLocaleString()} rows)` : '';
+      showNotice('success', `Examiner DB Cache synced successfully${countLabel}.`);
     }
   };
 
@@ -790,7 +801,7 @@ export default function DatabasePanel({
             <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
               <button
                 type="button"
-                onClick={onSyncExaminers}
+                onClick={handleSyncExaminersClick}
                 disabled={isCacheLoading}
                 className={`px-2.5 py-1 rounded-sm border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
                   isDarkMode

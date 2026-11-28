@@ -148,6 +148,9 @@ export default function App() {
         if (getCachedDailyMillList() === null) {
           loadDailyMillCache();
         }
+        if (dbSettings.autoSyncOnStartup || examinersCache.length === 0) {
+          loadExaminersCache();
+        }
       } else {
         setError(res.error || 'Login failed');
       }
@@ -198,7 +201,7 @@ export default function App() {
     }
   };
 
-  const loadExaminersCache = async () => {
+  const loadExaminersCache = async (): Promise<{ success: boolean; count?: number; error?: string }> => {
     setIsCacheLoading(true);
     try {
       const res = await api.getAllExaminers();
@@ -222,9 +225,12 @@ export default function App() {
           console.warn('Storage quota exceeded. Cache will be in-memory only for this session.');
           localStorage.removeItem('sheetSync_examinersCache');
         }
+        return { success: true, count: mappedData.length };
       }
+      return { success: false, error: res.error || 'Failed to sync active sheet data.' };
     } catch (e) {
       console.error('Failed to load cache:', e);
+      return { success: false, error: (e as Error)?.message || 'Network error while syncing active sheet.' };
     } finally {
       setIsCacheLoading(false);
     }
@@ -259,13 +265,16 @@ export default function App() {
   };
 
   const handleRefreshAll = async () => {
-    await Promise.all([
+    const [, , examinerRes] = await Promise.all([
       loadConfig(),
       loadMillList(),
       loadExaminersCache(),
       loadActiveSheetsCache(),
       loadDailyMillCache(),
     ]);
+    if (examinerRes && !examinerRes.success) {
+      throw new Error(examinerRes.error || 'Failed to sync Examiner Cache from Active Sheet.');
+    }
   };
 
   const handleClearCache = () => {

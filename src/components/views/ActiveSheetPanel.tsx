@@ -28,7 +28,7 @@ interface ActiveSheetPanelProps {
   examinersCount: number;
   isCacheLoading: boolean;
   syncTimer: number;
-  onSyncExaminers: () => Promise<void>;
+  onSyncExaminers: () => Promise<{ success: boolean; count?: number; error?: string } | void>;
   onBack: () => void;
   isDarkMode?: boolean;
 }
@@ -102,6 +102,8 @@ export default function ActiveSheetPanel({
   useEffect(() => {
     if (getCachedActiveSheets() === null) {
       fetchSettingsRows({ silent: false });
+    } else {
+      fetchSettingsRows({ silent: true });
     }
   }, [fetchSettingsRows]);
 
@@ -220,12 +222,22 @@ export default function ActiveSheetPanel({
 
       if (formStatus === 'Active') {
         setIsSyncingNow(true);
-        await onSyncExaminers();
+        const syncRes = await onSyncExaminers();
         setIsSyncingNow(false);
-        setFeedback({
-          type: 'success',
-          message: `Settings saved and synced from active sheet "${trimmedSheetName}".`,
-        });
+        if (syncRes && syncRes.success === false) {
+          const errMsg = syncRes.error || 'Settings saved, but failed to sync active sheet data.';
+          if (errMsg.toLowerCase().includes('invalid action')) {
+            setNeedsScriptRedeploy(true);
+          }
+          setFeedback({ type: 'error', message: errMsg });
+        } else {
+          setNeedsScriptRedeploy(false);
+          const countLabel = syncRes && typeof syncRes.count === 'number' ? ` (${syncRes.count.toLocaleString()} rows)` : '';
+          setFeedback({
+            type: 'success',
+            message: `Settings saved and synced from active sheet "${trimmedSheetName}"${countLabel}.`,
+          });
+        }
       } else {
         setFeedback({
           type: 'success',
@@ -272,12 +284,22 @@ export default function ActiveSheetPanel({
       });
       void fetchSettingsRows({ silent: true });
       setIsSyncingNow(true);
-      await onSyncExaminers();
+      const syncRes = await onSyncExaminers();
       setIsSyncingNow(false);
-      setFeedback({
-        type: 'success',
-        message: `Sheet SL #${row.sl} (${row.sheetName}) set to Active and data synced.`,
-      });
+      if (syncRes && syncRes.success === false) {
+        const errMsg = syncRes.error || `Sheet SL #${row.sl} set to Active, but failed to sync rows.`;
+        if (errMsg.toLowerCase().includes('invalid action')) {
+          setNeedsScriptRedeploy(true);
+        }
+        setFeedback({ type: 'error', message: errMsg });
+      } else {
+        setNeedsScriptRedeploy(false);
+        const countLabel = syncRes && typeof syncRes.count === 'number' ? ` (${syncRes.count.toLocaleString()} rows)` : '';
+        setFeedback({
+          type: 'success',
+          message: `Sheet SL #${row.sl} (${row.sheetName}) set to Active and data synced${countLabel}.`,
+        });
+      }
     } catch {
       setFeedback({ type: 'error', message: 'Network error while activating sheet.' });
     } finally {
@@ -290,13 +312,24 @@ export default function ActiveSheetPanel({
     setIsSyncingNow(true);
     setFeedback(null);
     try {
-      await onSyncExaminers();
-      setFeedback({
-        type: 'success',
-        message: activeRow
-          ? `Synced examiner data from Active Sheet "${activeRow.sheetName}" (SL #${activeRow.sl}).`
-          : 'Synced examiner data from active Google Sheet source.',
-      });
+      await fetchSettingsRows({ silent: true });
+      const syncRes = await onSyncExaminers();
+      if (syncRes && syncRes.success === false) {
+        const errMsg = syncRes.error || 'Failed to sync data from the active sheet.';
+        if (errMsg.toLowerCase().includes('invalid action')) {
+          setNeedsScriptRedeploy(true);
+        }
+        setFeedback({ type: 'error', message: errMsg });
+      } else {
+        setNeedsScriptRedeploy(false);
+        const countLabel = syncRes && typeof syncRes.count === 'number' ? ` (${syncRes.count.toLocaleString()} rows)` : '';
+        setFeedback({
+          type: 'success',
+          message: activeRow
+            ? `Synced examiner data from Active Sheet "${activeRow.sheetName}" (SL #${activeRow.sl})${countLabel}.`
+            : `Synced examiner data from active Google Sheet source${countLabel}.`,
+        });
+      }
     } catch {
       setFeedback({ type: 'error', message: 'Failed to sync data from the active sheet.' });
     } finally {
