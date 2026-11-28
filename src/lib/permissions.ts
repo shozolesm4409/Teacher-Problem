@@ -33,6 +33,15 @@ export const hasModulePerm = (user: User | null | undefined, module: string, act
     if (action === 'read') return userPerms.includes('user access');
     if (action === 'edit' || action === 'delete') return userPerms.includes('user access') && oldEdit;
   }
+  if (module === 'database') {
+    if (action === 'read') return userPerms.includes('database');
+    if (action === 'edit') return userPerms.includes('database') && oldEdit;
+  }
+  if (module === 'dailyMill') {
+    if (action === 'read') return userPerms.includes('daily mill');
+    if (action === 'create' || action === 'edit') return userPerms.includes('daily mill') && oldEdit;
+    if (action === 'delete') return userPerms.includes('daily mill') && oldDelete;
+  }
 
   return false;
 };
