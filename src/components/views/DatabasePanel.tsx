@@ -25,7 +25,7 @@ import {
   ExternalLink,
   Layers,
 } from 'lucide-react';
-import appsScriptCode from '../../../apps-script.gs?raw';
+import { APPS_SCRIPT_CODE as appsScriptCode } from '../../lib/appsScriptSource';
 import ActiveSheetPanel from './ActiveSheetPanel';
 import { MillEntry, User, CommentOption } from '../../types';
 import {
